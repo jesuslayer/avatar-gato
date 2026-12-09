@@ -1,0 +1,136 @@
+=====================================================================
+  AVATAR GATO  -  el gato meme para tu stream y tus videos
+=====================================================================
+Esta carpeta:  Documentos\Avatar gato   (acceso directo "Avatar Gato" en el Escritorio)
+
+  gato.html                       -> el gato animado para OBS
+  Configurar OBS (reacciones).bat -> prepara OBS para las teclas de reaccion (OBS abierto)
+  Ayudante del Gato.bat           -> abrelo al empezar el stream: palabras clave y teclado
+  palabras clave.txt              -> las palabras que lo hacen dudar (editalo con el Bloc de notas)
+  Animar Gato.bat                 -> arrastra tu audio/video encima: crea el gato para DaVinci
+  Crear Clips Reacciones.bat      -> vuelve a crear los clips de "Clips DaVinci"
+  Clips DaVinci\                  -> 16 reacciones animadas (3 s, fondo transparente)
+  PNG\                            -> boca cerrada, boca abierta, dudando
+  PNG\Reacciones\                 -> los 16 stickers con fondo transparente
+  sistema\                        -> archivos internos, no los muevas
+  ChatGPT Image ...png            -> tus imagenes originales
+
+Que hace SOLO:
+  - Callado: sonrie y flota.            - Hablas: abre y cierra la boca y rebota.
+  - GRITAS: cara de ERROR temblando.    - Te RIES: cara de LET'S GO (ver abajo).
+  - 1 minuto callado: se DUERME (zzz) y despierta cuando hablas.
+Con el AYUDANTE abierto (OBS):
+  - Dices "entonces", "veamos", "pero" o haces "mmmm": cara de DUDA 2 segundos.
+  - Escribes en el teclado: se pone a PROGRAMAR mientras tecleas.
+Con TECLAS (OBS):
+  - Dudar (pata en la barbilla): se queda hasta que vuelves a hablar.
+  - 8 reacciones de 4 segundos: lentes, error, lets go, nerd, ingeniero,
+    llorando, dinero, aburrido. Aparecen con un saltito y vuelven solas.
+
+
+---------------------------------------------------------------------
+ PARTE 1: EN TU STREAM (OBS)
+---------------------------------------------------------------------
+"Avatar Gato" y "Gato dudar" ya estan en tu escena "Scene".
+
+PASO 1 (una vez): con OBS ABIERTO, doble clic en "Configurar OBS (reacciones).bat".
+  Crea una escena llamada "Gato reacciones" con 8 fuentes invisibles
+  ("Gato: lentes", "Gato: error", ...). Esa escena NO se pone al aire:
+  solo sirve para las teclas. No borres ni renombres esas fuentes.
+
+PASO 2 (una vez): asigna las teclas
+  OBS -> Archivo -> Configuracion -> Atajos (Hotkeys)
+  - En el bloque "Scene":            Mostrar 'Gato dudar'     -> ej. F9
+  - En el bloque "Gato reacciones":  Mostrar 'Gato: lentes'   -> ej. F1
+                                     Mostrar 'Gato: error'    -> ej. F2
+                                     Mostrar 'Gato: lets go'  -> ej. F3
+                                     ... las que quieras (no hace falta usar las 8)
+  Aplicar -> Aceptar.  Solo usa las de "Mostrar"; el gato las oculta solo.
+
+Sugerencia de teclas:
+  F1 lentes ("deal with it")   F2 error      F3 lets go     F4 nerd
+  F5 ingeniero                 F6 llorando   F7 dinero      F8 aburrido "..."
+  F9 dudar
+
+Quieres otra de las 16? Crea en la escena "Gato reacciones" una fuente
+"Color" (transparente, 2x2) llamada exactamente "Gato: <nombre>", con uno de:
+  asustado, sonriendo, duda, programando, durmiendo, hacker, viajero, dream
+  (ademas de las 8 de arriba). Luego asignale su tecla.
+
+Ajustes (al final de la URL de "Avatar Gato", con &; clic derecho -> Propiedades):
+  &debug=1           barra con tu volumen y cuantas teclas encontro
+  &duracion=4        segundos que dura una reaccion de tecla
+  &dormir=60         segundos callado para dormirse (0 = nunca)
+  &risa=0            apagar la deteccion de risa
+  &risaSens=3        risa mas facil de detectar (5 = mas dificil; normal 4)
+  &gritoError=0      al gritar abre la boca en vez de la cara de ERROR
+  &umbral=-35        desde que volumen abre la boca (mas negativo = mas sensible)
+  &umbralSusto=-10   desde que volumen cuenta como grito
+  &flotar=0.5        flota menos   |  &voltear=1  mira al otro lado  |  &escala=0.8
+
+Sobre la RISA:
+  - CON el Ayudante abierto: una IA reconoce CUALQUIER risa (carcajada, risita,
+    risa entre dientes...), no hace falta que sea "jajaja". Es lo recomendado.
+  - SIN el Ayudante: el gato solo recibe el volumen de OBS y reconoce la risa
+    por el ritmo "ja-ja-ja". Si se activa cuando no te ries: &risaSens=5 o &risa=0.
+
+Si algun dia tienes que poner el gato desde cero:
+  Fuente -> "+" -> Navegador -> DESMARCA "Archivo local" -> URL:
+     file:///RUTA/A/Avatar%20gato/gato.html?pass=TU_CLAVE&mic=Mic/Aux
+  Ancho 1000, Alto 1000. Crea tambien la fuente "Color" Gato dudar (transparente,
+  2x2, oculta) y ejecuta "Configurar OBS (reacciones).bat".
+
+
+>>> AYUDANTE DEL GATO (palabras clave + teclado) <<<
+  Al empezar el stream (con OBS abierto) haz doble clic en "Ayudante del Gato.bat"
+  y deja esa ventana abierta (puedes minimizarla). Ahi veras lo que va oyendo:
+     21:05:12  Oi "entonces"  -> duda
+     21:05:40  Escribiendo -> programando
+     21:06:02  Risa (0.41)  -> lets go
+  - Funciona sin internet (reconocedor de voz Vosk, en sistema\modelo-es).
+  - La risa la reconoce una IA (PANNs, sin internet, carpeta sistemaisa).
+    Si NO detecta tu risa: abre sistemaisa_ia.py con el Bloc de notas y baja
+    "UMBRAL = 0.18" a 0.12. Si se activa al hablar normal, subelo a 0.25.
+  - Del teclado solo nota QUE escribes, no guarda ni mira QUE teclas.
+    F1-F12, Ctrl, Alt y Shift no cuentan, asi tus atajos no lo activan.
+  - Cambiar las palabras: abre "palabras clave.txt", una por linea, guarda,
+    y vuelve a abrir el Ayudante. Ojo: "pero" se dice MUCHO; si duda demasiado, quitala.
+  - Si dice "NO PUDE ABRIR EL MICROFONO": Configuracion de Windows >
+    Privacidad y seguridad > Microfono > enciende "Python 3.11" en la lista de apps.
+
+
+---------------------------------------------------------------------
+ PARTE 2: EN TUS VIDEOS (DAVINCI RESOLVE)
+---------------------------------------------------------------------
+OPCION A - El gato habla con tu voz (automatico)
+  1. Arrastra tu video o audio narrado ENCIMA de "Animar Gato.bat".
+     Tarda mas o menos lo que dura el audio. Espera a que diga LISTO.
+  2. Al lado de tu archivo aparece "tu archivo - gato.mov" (fondo transparente).
+     Ya trae: boca con tu voz, ERROR cuando gritas, LET'S GO cuando te ries
+     dormido si te quedas callado mas de 1 minuto (la risa la reconoce la IA,
+     cualquier tipo de risa), y DUDA cuando dices una
+     palabra clave o haces "mmmm" (la ventana te muestra en que segundo).
+  3. En DaVinci: importalo, ponlo en V2 empezando donde empieza tu voz;
+     Inspector -> Zoom (ej. 0.35) y Posicion para mandarlo a una esquina.
+  Tip: usa el audio de SOLO tu voz, para que no grite ni se ria con la musica.
+
+  Opciones (edita "Animar Gato.bat" con el Bloc de notas y agrega al final
+  de las lineas que dicen python, despues de %*):
+    --sin-error           al gritar abre la boca en vez de la cara de ERROR
+    --sin-risa            no detectar la risa
+    --sin-palabras        no dudar con las palabras clave ni con el "mmmm"
+    --dormir 0            no dormirse nunca (o --dormir 20 para dormirse a los 20 s)
+    --dudar-callado 3     cara de duda tras 3 segundos sin hablar
+    --sin-susto           nunca grita
+    --sensibilidad 0.25   abre la boca con menos volumen (por defecto 0.35)
+
+OPCION B - Reacciones animadas encima (las de la carpeta "Clips DaVinci")
+  1. En DaVinci, en el Media Pool: clic derecho -> Nueva carpeta -> "Gato reacciones".
+  2. Arrastra ahi la carpeta "Clips DaVinci" completa (16 clips de 3 s).
+  3. Pon el clip que quieras en V3, encima del gato, en el momento de la
+     reaccion (ej. "06 error" cuando lees un comentario absurdo) y escalalo
+     igual que el gato para que lo tape.
+  Estan hechos a 30 cuadros por segundo. Si tu linea de tiempo es de 60 (o 24),
+  edita "Crear Clips Reacciones.bat", cambia --fps 30 por --fps 60 y ejecutalo.
+
+OPCION C - Imagenes fijas: PNG\Reacciones (16 stickers con fondo transparente).

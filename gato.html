@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Avatar Gato</title>
+<!--
+  AVATAR GATO - fuente de navegador para OBS.  Lee LEEME - COMO USAR.txt
+
+  Parametros (despues de ? en la direccion, separados con &):
+    pass=TU_CLAVE        contrasena del servidor WebSocket de OBS
+    mic=Mic/Aux          nombre EXACTO de tu microfono en OBS
+    dudar=Gato dudar     nombre de la fuente que activa la cara de duda (escribe %20 en vez de espacio)
+    escenaReacciones=Gato reacciones   escena con las fuentes "Gato: lentes", "Gato: error"...
+    duracion=4           segundos que dura una reaccion de tecla
+    umbral=-35           desde que volumen (dB) abre la boca (mas negativo = mas sensible)
+    umbralSusto=-10      desde que volumen (dB) grita
+    gritoError=1         al gritar pone la cara de ERROR (0 = boca abierta temblando)
+    dormir=60            segundos callado para dormirse (0 = nunca)
+    risa=1               detectar risa y poner LET'S GO (0 = apagado)
+    risaSens=4           cuantos "ja" seguidos hacen falta (3 = mas facil, 5 = mas dificil)
+    escala=1             tamano del gato (0.5 = mitad)
+    flotar=1             cuanto flota (0 = quieto, 2 = el doble)
+    voltear=1            lo mira hacia el otro lado
+    estado=lentes        fijo en un estado (quieto, hablando, asustado, dudando o una reaccion)
+    debug=1              barra con tu volumen para ajustar el umbral
+    puerto=4455          puerto del WebSocket
+-->
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  .capa { position: absolute; left: 50%; top: 50%; will-change: transform; display: none; }
+  #gato { width: 88vmin; height: 88vmin; margin: -44vmin 0 0 -44vmin; }
+  #reac { width: 100vmin; height: 100vmin; margin: -50vmin 0 0 -50vmin; }
+  .capa img { position: absolute; inset: 0; width: 100%; height: 100%; display: none; }
+  #debug { position: fixed; left: 8px; top: 8px; font: 14px/1.3 monospace; color: #fff; white-space: pre;
+           background: rgba(0,0,0,.7); padding: 6px 8px; border-radius: 6px; display: none; min-width: 220px; z-index: 9; }
+  #debug .barra { height: 10px; background: #333; margin-top: 4px; position: relative; }
+  #debug .nivel { height: 100%; background: #4caf50; width: 0; }
+  #debug .marca { position: absolute; top: -3px; width: 2px; height: 16px; background: #ffeb3b; }
+  #debug .marca.susto { background: #f44336; }
+</style>
+</head>
+<body>
+<div id="gato" class="capa">
+  <img id="cerrada" src="PNG/1%20boca%20cerrada.png" alt="">
+  <img id="abierta" src="PNG/2%20boca%20abierta.png" alt="">
+  <img id="dudando" src="PNG/3%20dudando.png" alt="">
+</div>
+<div id="reac" class="capa"></div>
+<div id="debug"><div id="dbtxt">...</div><div class="barra"><div class="nivel" id="dbnivel"></div><div class="marca" id="m1"></div><div class="marca susto" id="m2"></div></div></div>
+
+<script>
+(function () {
+  "use strict";
+  var P = new URLSearchParams(location.search);
+  var num = function (k, d) { var v = parseFloat(P.get(k)); return isNaN(v) ? d : v; };
+  var cfg = {
+    pass: P.get("pass") || "",
+    mic: P.get("mic") || "",
+    dudar: P.get("dudar") || "Gato dudar",
+    escenaReac: P.get("escenaReacciones") || "Gato reacciones",
+    duracion: num("duracion", 4) * 1000,
+    host: P.get("host") || "localhost",
+    puerto: P.get("puerto") || "4455",
+    umbral: num("umbral", -35),
+    umbralSusto: num("umbralSusto", -10),
+    gritoError: P.get("gritoError") !== "0",
+    dormir: num("dormir", 60) * 1000,
+    risa: P.get("risa") !== "0",
+    risaSens: num("risaSens", 4),
+    escala: num("escala", 1),
+    flotar: num("flotar", 1),
+    voltear: P.get("voltear") === "1",
+    estado: P.get("estado") || "",
+    captura: P.get("captura") === "1",
+    debug: P.get("debug") === "1"
+  };
+  var $ = function (id) { return document.getElementById(id); };
+
+  // ---------- Reacciones (stickers de PNG/Reacciones) ----------
+  // nombre de la reaccion -> archivo.  En OBS: fuente "Gato: <nombre>" en la escena "Gato reacciones".
+  var REACCIONES = {
+    "asustado": "01 asustado", "sonriendo": "02 sonriendo", "duda": "03 dudando", "lentes": "04 lentes",
+    "programando": "05 programando", "error": "06 error", "lets go": "07 lets go", "nerd": "08 nerd",
+    "ingeniero": "09 ingeniero", "durmiendo": "10 durmiendo", "llorando": "11 llorando", "hacker": "12 hacker",
+    "viajero": "13 viajero", "dinero": "14 dinero", "aburrido": "15 aburrido", "dream": "16 dream build repeat"
+  };
+  var imgsReac = {};
+  Object.keys(REACCIONES).forEach(function (k) {
+    var img = document.createElement("img");
+    img.src = "PNG/Reacciones/" + encodeURIComponent(REACCIONES[k]) + ".png";
+    $("reac").appendChild(img); imgsReac[k] = img;              // precargadas: el cambio es instantaneo
+  });
+  // reacciones que manda el Ayudante: duran poco y no pisan a las de tus teclas
+  var DURACION = { "dudando": 2000, "programando": 2500, "lets go": 2500 };
+  var SUAVES = { "dudando": true, "programando": true, "lets go": true };
+  var clave = function (s) { return s.toLowerCase().replace(/^gato:\s*/, "").replace(/[!'’]/g, "").trim(); };
+
+  // ---------- SHA-256 (para la clave de OBS) ----------
+  function sha256(msg) {
+    var K = [], H = [], n = 2, c = 0;
+    var frac = function (x) { return ((x - Math.floor(x)) * 4294967296) | 0; };
+    while (c < 64) {
+      var primo = true;
+      for (var d = 2; d * d <= n; d++) if (n % d === 0) { primo = false; break; }
+      if (primo) { if (c < 8) H[c] = frac(Math.pow(n, 1 / 2)); K[c] = frac(Math.pow(n, 1 / 3)); c++; }
+      n++;
+    }
+    var l = msg.length, buf = new Uint8Array(((l + 9 + 63) >> 6) << 6);
+    buf.set(msg); buf[l] = 0x80;
+    var dv = new DataView(buf.buffer);
+    dv.setUint32(buf.length - 4, (l * 8) >>> 0);
+    dv.setUint32(buf.length - 8, Math.floor(l * 8 / 4294967296));
+    var W = new Int32Array(64), h = H.slice();
+    for (var i = 0; i < buf.length; i += 64) {
+      var t;
+      for (t = 0; t < 16; t++) W[t] = dv.getInt32(i + t * 4);
+      for (t = 16; t < 64; t++) {
+        var x = W[t - 15], y = W[t - 2];
+        var s0 = (x >>> 7 | x << 25) ^ (x >>> 18 | x << 14) ^ (x >>> 3);
+        var s1 = (y >>> 17 | y << 15) ^ (y >>> 19 | y << 13) ^ (y >>> 10);
+        W[t] = (W[t - 16] + s0 + W[t - 7] + s1) | 0;
+      }
+      var a = h[0], b = h[1], cc = h[2], dd = h[3], e = h[4], f = h[5], g = h[6], hh = h[7];
+      for (t = 0; t < 64; t++) {
+        var S1 = (e >>> 6 | e << 26) ^ (e >>> 11 | e << 21) ^ (e >>> 25 | e << 7);
+        var t1 = (hh + S1 + ((e & f) ^ (~e & g)) + K[t] + W[t]) | 0;
+        var S0 = (a >>> 2 | a << 30) ^ (a >>> 13 | a << 19) ^ (a >>> 22 | a << 10);
+        var t2 = (S0 + ((a & b) ^ (a & cc) ^ (b & cc))) | 0;
+        hh = g; g = f; f = e; e = (dd + t1) | 0; dd = cc; cc = b; b = a; a = (t1 + t2) | 0;
+      }
+      h = [h[0] + a | 0, h[1] + b | 0, h[2] + cc | 0, h[3] + dd | 0, h[4] + e | 0, h[5] + f | 0, h[6] + g | 0, h[7] + hh | 0];
+    }
+    var out = new Uint8Array(32), ov = new DataView(out.buffer);
+    for (var j = 0; j < 8; j++) ov.setInt32(j * 4, h[j]);
+    return out;
+  }
+  var b64 = function (bytes) { var s = ""; for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]); return btoa(s); };
+  var utf8 = function (s) { return new TextEncoder().encode(s); };
+
+  // ---------- Conexion con OBS: volumen del micro + teclas ----------
+  var nivelDb = -100, fuente = "ninguna", ws = null;
+  var dudando = false, dudarEscena = null, dudarId = null, idPeticion = 0, pendientes = {};
+  var teclas = {};          // sceneItemId (en la escena de reacciones) -> nombre de reaccion
+  var historial = [];       // [tiempo, dB] de los ultimos 2 s, para detectar la risa
+
+  function pedir(tipo, datos, alResponder) {
+    if (!ws || ws.readyState !== 1) return;
+    var id = "p" + (++idPeticion);
+    if (alResponder) pendientes[id] = alResponder;
+    ws.send(JSON.stringify({ op: 6, d: { requestType: tipo, requestId: id, requestData: datos || {} } }));
+  }
+
+  function buscarFuenteDudar() {
+    pedir("GetCurrentProgramScene", {}, function (r) {
+      var escena = r.responseData && (r.responseData.sceneName || r.responseData.currentProgramSceneName);
+      if (!escena) return;
+      pedir("GetSceneItemId", { sceneName: escena, sourceName: cfg.dudar }, function (r2) {
+        if (!r2.requestStatus.result) { dudarEscena = dudarId = null; dudando = false; return; }
+        dudarEscena = escena; dudarId = r2.responseData.sceneItemId;
+        pedir("GetSceneItemEnabled", { sceneName: escena, sceneItemId: dudarId }, function (r3) {
+          if (r3.requestStatus.result) dudando = r3.responseData.sceneItemEnabled;
+        });
+      });
+    });
+  }
+
+  function buscarTeclas() {
+    pedir("GetSceneItemList", { sceneName: cfg.escenaReac }, function (r) {
+      teclas = {};
+      if (!r.requestStatus.result) return;
+      r.responseData.sceneItems.forEach(function (it) {
+        var k = clave(it.sourceName);
+        if (REACCIONES[k] || k === "dudando") {
+          teclas[it.sceneItemId] = k;
+          if (it.sceneItemEnabled) ocultarTecla(it.sceneItemId);   // por si quedo encendida
+        }
+      });
+    });
+  }
+
+  function ocultarTecla(id) {
+    setTimeout(function () { pedir("SetSceneItemEnabled", { sceneName: cfg.escenaReac, sceneItemId: id, sceneItemEnabled: false }); }, 300);
+  }
+
+  function dejarDeDudar() {
+    dudando = false;
+    if (dudarId !== null) pedir("SetSceneItemEnabled", { sceneName: dudarEscena, sceneItemId: dudarId, sceneItemEnabled: false });
+  }
+
+  function conectarOBS() {
+    try { ws = new WebSocket("ws://" + cfg.host + ":" + cfg.puerto); }
+    catch (e) { usarMicrofono(); setTimeout(conectarOBS, 5000); return; }
+    var identificado = false;
+    ws.onmessage = function (ev) {
+      var m = JSON.parse(ev.data);
+      if (m.op === 0) {
+        // 65536 = volumen de las entradas, 128 = mostrar/ocultar fuentes, 4 = cambio de escena
+        var d = { rpcVersion: 1, eventSubscriptions: 65536 | 128 | 4 };
+        if (m.d.authentication) {
+          var secreto = b64(sha256(utf8(cfg.pass + m.d.authentication.salt)));
+          d.authentication = b64(sha256(utf8(secreto + m.d.authentication.challenge)));
+        }
+        ws.send(JSON.stringify({ op: 1, d: d }));
+      } else if (m.op === 2) {
+        identificado = true; fuente = "OBS"; buscarFuenteDudar(); buscarTeclas();
+      } else if (m.op === 7) {
+        var cb = pendientes[m.d.requestId]; delete pendientes[m.d.requestId];
+        if (cb) cb(m.d);
+      } else if (m.op === 5) {
+        var tipo = m.d.eventType, datos = m.d.eventData;
+        if (tipo === "InputVolumeMeters") nuevoNivel(nivelDeEntradas(datos.inputs));
+        else if (tipo === "SceneItemEnableStateChanged") {
+          if (datos.sceneName === dudarEscena && datos.sceneItemId === dudarId) dudando = datos.sceneItemEnabled;
+          if (datos.sceneName === cfg.escenaReac && teclas[datos.sceneItemId] && datos.sceneItemEnabled) {
+            var kk = teclas[datos.sceneItemId];
+            reaccionar(kk, DURACION[kk] || cfg.duracion, SUAVES[kk] && kk !== "lets go");
+            ocultarTecla(datos.sceneItemId);
+          }
+        } else if (tipo === "CurrentProgramSceneChanged" || tipo === "SceneItemCreated" || tipo === "SceneItemRemoved") {
+          buscarFuenteDudar(); buscarTeclas();
+        }
+      }
+    };
+    ws.onclose = function (ev) {
+      // Nunca rendirse con OBS: si se corta (aunque sea antes de identificarse) se reintenta,
+      // cada vez un poco mas espaciado (3 s ... 15 s). El micro del navegador solo es un extra.
+      if (identificado) fallosOBS = 0; else fallosOBS++;
+      fuente = ev.code === 4009 ? "OBS: CLAVE INCORRECTA (revisa pass=), reintentando..."
+                                : "OBS desconectado, reintentando...";
+      if (fallosOBS >= 3) usarMicrofono();
+      setTimeout(conectarOBS, Math.min(3000 * Math.max(1, fallosOBS), 15000));
+    };
+  }
+  var fallosOBS = 0;
+
+  function nivelDeEntradas(entradas) {
+    var elegidas = entradas.filter(function (i) { return cfg.mic ? i.inputName === cfg.mic : /mic/i.test(i.inputName); });
+    if (!elegidas.length && !cfg.mic) elegidas = entradas;
+    var max = 0;
+    elegidas.forEach(function (i) {
+      (i.inputLevelsMul || []).forEach(function (canal) { if (canal[0] > max) max = canal[0]; });
+    });
+    return max > 0 ? 20 * Math.log10(max) : -100;
+  }
+
+  var microActivo = false;
+  function usarMicrofono() {
+    if (microActivo) return;   // con los reintentos se puede llamar varias veces
+    microActivo = true;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { fuente = "sin audio (activa el WebSocket de OBS)"; return; }
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+      var ctx = new (window.AudioContext || window.webkitAudioContext)();
+      var an = ctx.createAnalyser(); an.fftSize = 1024;
+      ctx.createMediaStreamSource(stream).connect(an);
+      var datos = new Float32Array(an.fftSize);
+      document.addEventListener("click", function () { ctx.resume(); });
+      fuente = "microfono del navegador";
+      setInterval(function () {                  // 20 veces por segundo, como los medidores de OBS
+        an.getFloatTimeDomainData(datos);
+        var s = 0; for (var i = 0; i < datos.length; i++) s += datos[i] * datos[i];
+        var rms = Math.sqrt(s / datos.length);
+        nuevoNivel(rms > 0 ? 20 * Math.log10(rms) : -100);
+      }, 50);
+    }).catch(function () { fuente = "sin audio (activa el WebSocket de OBS)"; });
+  }
+
+  // ---------- Risa: golpes de voz cortos, parejos y seguidos ("ja-ja-ja-ja") ----------
+  function nuevoNivel(db) {
+    nivelDb = db;
+    var ahora = performance.now();
+    historial.push([ahora, db]);
+    while (historial.length && historial[0][0] < ahora - 2000) historial.shift();
+    if (cfg.risa && esRisa(ahora)) reaccionar("lets go", 2500, true);
+  }
+
+  function esRisa(ahora) {
+    var alto = cfg.umbral + 6, golpes = [], dentro = null, pico = -100, valle = 100;
+    var h = historial.filter(function (p) { return p[0] > ahora - 1600; });
+    for (var i = 0; i < h.length; i++) {
+      var t = h[i][0], db = h[i][1];
+      if (db > alto) {
+        if (!dentro) { dentro = { ini: t, pico: db, valle: valle }; valle = 100; }
+        dentro.pico = Math.max(dentro.pico, db); dentro.fin = t;
+      } else {
+        if (dentro) { golpes.push(dentro); dentro = null; }
+        valle = Math.min(valle, db);
+      }
+    }
+    if (dentro) return false;                         // esperar a que termine el golpe
+    if (golpes.length < cfg.risaSens) return false;
+    var ultimos = golpes.slice(-cfg.risaSens), intervalos = [];
+    for (var j = 0; j < ultimos.length; j++) {
+      var g = ultimos[j];
+      if (g.fin - g.ini > 250) return false;                          // golpes cortos
+      if (j > 0 && g.valle > Math.min(g.pico, ultimos[j - 1].pico) - 6) return false;   // bajadas claras entre "ja"
+      if (j > 0) intervalos.push(g.ini - ultimos[j - 1].ini);
+    }
+    var media = intervalos.reduce(function (s, v) { return s + v; }, 0) / intervalos.length;
+    if (media < 150 || media > 330) return false;
+    var desv = Math.sqrt(intervalos.reduce(function (s, v) { return s + (v - media) * (v - media); }, 0) / intervalos.length);
+    return desv / media < 0.35;                                         // ritmo parejo
+  }
+
+  // ---------- Animacion ----------
+  var abierta = false, hastaAbierta = 0, hastaHablar = 0, hastaGrito = 0, gritoManual = 0, desdeVoz = 0;
+  var ultimaVoz = performance.now(), reac = null, mostrada = "", cambio = 0;
+  var esc = 1, sube = 0, t0 = performance.now();
+
+  function reaccionar(k, ms, suave) {
+    var ahora = performance.now();
+    if (reac && reac.hasta > ahora && reac.k === k) {          // la misma otra vez (sigues riendo/tecleando): se alarga
+      reac.hasta = Math.max(reac.hasta, ahora + ms);
+      return;
+    }
+    if (suave && reac && reac.hasta > ahora && !SUAVES[reac.k]) return;   // no pisa a una de tus teclas
+    reac = { k: k, hasta: ahora + ms };
+  }
+
+  function mostrar(cual) {
+    var base = ["cerrada", "abierta", "dudando"].indexOf(cual) >= 0;
+    $("gato").style.display = base ? "block" : "none";
+    $("reac").style.display = base ? "none" : "block";
+    ["cerrada", "abierta", "dudando"].forEach(function (id) { $(id).style.display = id === cual ? "block" : "none"; });
+    Object.keys(imgsReac).forEach(function (k) { imgsReac[k].style.display = k === cual ? "block" : "none"; });
+    return base ? $("gato") : $("reac");
+  }
+
+  // salto de entrada: 0 -> 1.12 -> 1 en 0.28 s
+  function salto(ms) {
+    if (ms >= 280) return 1;
+    var x = ms / 280, c = 2.4;
+    return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2);
+  }
+
+  function cuadro(ahora) {
+    var estado, cara;
+    if (cfg.estado) {
+      estado = cfg.estado;
+      abierta = estado === "hablando" || estado === "asustado";
+      cara = REACCIONES[estado] ? estado : null;
+    } else {
+      var db = nivelDb, voz = db > cfg.umbral;
+      if (voz) { hastaHablar = ahora + 160; ultimaVoz = ahora; if (!desdeVoz) desdeVoz = ahora; } else desdeVoz = 0;
+      // la boca aletea: abre con la voz, cierra cuando baja (minimo 90 ms abierta)
+      if (db > cfg.umbral + 3 || (abierta && voz)) { abierta = true; hastaAbierta = ahora + 90; }
+      else if (ahora > hastaAbierta) abierta = false;
+      if (db > cfg.umbralSusto) hastaGrito = ahora + (cfg.gritoError ? 1500 : 900);
+      var hablando = ahora < hastaHablar;
+      if (dudando && desdeVoz && ahora - desdeVoz > 250) dejarDeDudar();   // hablar quita la duda
+
+      cara = null;
+      if (reac && ahora < reac.hasta) { cara = reac.k; estado = reac.k === "dudando" ? "dudando" : "reaccion"; }
+      else if (ahora < hastaGrito || ahora < gritoManual) {
+        estado = "asustado"; abierta = true;
+        if (cfg.gritoError) cara = "error";
+      }
+      else if (hablando) estado = "hablando";
+      else if (dudando) estado = "dudando";
+      else if (cfg.dormir > 0 && ahora - ultimaVoz > cfg.dormir) { estado = "dormido"; cara = "durmiendo"; }
+      else estado = "quieto";
+
+      if (cfg.debug) {
+        $("dbtxt").textContent = "Fuente: " + fuente + "\nVolumen: " + db.toFixed(1) + " dB  (" + (cara || estado) + ")" +
+          "\nTecla dudar: " + (dudarId !== null ? "lista" : "no encuentro \"" + cfg.dudar + "\"") +
+          "\nTeclas de reaccion: " + Object.keys(teclas).length;
+        var pct = function (v) { return Math.max(0, Math.min(100, (v + 60) / 60 * 100)) + "%"; };
+        $("dbnivel").style.width = pct(db); $("m1").style.left = pct(cfg.umbral); $("m2").style.left = pct(cfg.umbralSusto);
+      }
+    }
+
+    if (!cara) cara = estado === "dudando" ? "dudando" : (abierta && estado !== "quieto" ? "abierta" : "cerrada");
+    var grupo = REACCIONES[cara] ? cara : "base";
+    if (grupo !== mostrada) {
+      mostrada = grupo; cambio = ahora;
+      if (cfg.debug) console.log("CARA " + grupo + " (" + estado + ")");
+    }
+    var capa = mostrar(cara);
+
+    var t = (ahora - t0) / 1000, dx = 0, dy = 0, rot = 0;
+    var escObj = estado === "asustado" ? 1.08 : (abierta && grupo === "base" && estado !== "quieto" ? 1.035 : 1);
+    var subeObj = abierta && grupo === "base" ? -3 : 0;
+    var lento = estado === "dormido" ? 0.5 : 1;
+    if (!cfg.captura) {
+      esc += (escObj - esc) * 0.35; sube += (subeObj - sube) * 0.35;
+      dy = (Math.sin(t * 1.8 * lento) * 2.2 * cfg.flotar) + sube;       // flota (en % del tamano)
+      rot = Math.sin(t * 1.1 * lento) * 3 * cfg.flotar;
+      if (estado === "dudando") rot = -6 + Math.sin(t * 1.4) * 2 * cfg.flotar;
+      if (estado === "asustado") { dx = Math.random() * 3 - 1.5; dy += Math.random() * 3 - 1.5; rot += Math.random() * 6 - 3; }
+    } else esc = escObj;
+    var s = esc * cfg.escala * (cfg.captura ? 1 : salto(ahora - cambio));
+    capa.style.transform = "translate(" + dx + "%," + dy + "%) rotate(" + rot + "deg) scale(" +
+      (s * (cfg.voltear ? -1 : 1)) + "," + s + ")";
+    if (!cfg.captura) requestAnimationFrame(cuadro);
+  }
+
+  // ---------- Inicio ----------
+  if (cfg.debug) $("debug").style.display = "block";
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "a" || e.key === "A") gritoManual = performance.now() + 1200;
+    if (e.key === "d" || e.key === "D") dudando = !dudando;
+    if (e.key === "l" || e.key === "L") reaccionar("lentes", cfg.duracion);
+  });
+  if (!cfg.estado && !cfg.captura) conectarOBS();
+  if (cfg.captura) cuadro(performance.now()); else requestAnimationFrame(cuadro);
+})();
+</script>
+</body>
+</html>

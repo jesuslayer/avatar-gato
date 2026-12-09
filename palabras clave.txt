@@ -1,0 +1,5 @@
+# Palabras que hacen dudar al gato (una por linea, en minusculas).
+# El "mmmm" no hace falta: se detecta solo.
+entonces
+veamos
+pero
