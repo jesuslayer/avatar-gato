@@ -1,68 +1,72 @@
+**English** | [Español](README.es.md)
+
 # Avatar Gato
 
-Un gato meme animado para tu stream en OBS y para tus videos en DaVinci Resolve: mueve la boca con tu voz, se asusta si gritas, celebra si te ríes, duda si dices ciertas palabras, se duerme si te callas y programa cuando tecleas.
+An animated meme cat for your OBS stream and your DaVinci Resolve videos: it moves its mouth with your voice, gets scared if you shout, celebrates if you laugh, hesitates if you say certain words, falls asleep if you go quiet and codes when you type.
 
-## ¿Quién puede usarlo?
+The interface (OBS source names, console messages) and the guides are in Spanish.
 
-Cualquiera con **Windows**, **OBS Studio** (con el servidor WebSocket activado) y **Python 3** instalado. Para los videos en DaVinci basta con tener ffmpeg. Funciona sin internet una vez descargado todo. Nivel: **Intermedio** (hay que instalar librerías de Python y descargar a mano dos modelos que no vienen en el repositorio).
+## Who can use it?
 
-## Requisitos
+Anyone with **Windows**, **OBS Studio** (with the WebSocket server enabled) and **Python 3** installed. For the DaVinci videos, having ffmpeg is enough. It works without internet once everything is downloaded. Level: **Intermediate** (you have to install Python libraries and manually download two models that are not in the repository).
 
-- Windows (el Ayudante usa `GetAsyncKeyState` de Windows para saber si tecleas, y los lanzadores son `.bat`).
-- [OBS Studio](https://obsproject.com) con el servidor WebSocket activo (Herramientas, Ajustes del servidor WebSocket; el código usa el puerto 4455).
-- Python 3 (en la guía original aparece "Python 3.11"; otras versiones no verificadas).
-- Librerías de Python, según lo que importa el código (no hay `requirements.txt`, así que **no hay versiones fijadas**): `numpy`, `Pillow`, `scipy`, `websockets`, `sounddevice`, `vosk`, `torch` y `torchlibrosa`.
-- ffmpeg, para crear los videos y los clips. Lo busca en el PATH, en `%LOCALAPPDATA%\AutoSubs\ffmpeg.exe`, en la carpeta de CapCut o en `sistema\ffmpeg.exe`.
-- Para el Ayudante: un micrófono, el modelo de voz Vosk en español y el punto de control (checkpoint) de la IA de risa (ver Instalación).
-- Para los videos: DaVinci Resolve (cualquier editor que lea `.mov` con transparencia, en realidad).
+## Requirements
 
-## Instalación
+- Windows (the Helper uses Windows' `GetAsyncKeyState` to know whether you are typing, and the launchers are `.bat`).
+- [OBS Studio](https://obsproject.com) with the WebSocket server active (Tools, WebSocket Server Settings; the code uses port 4455).
+- Python 3 (the original guide mentions "Python 3.11"; other versions not verified).
+- Python libraries, based on what the code imports (there is no `requirements.txt`, so **no versions are pinned**): `numpy`, `Pillow`, `scipy`, `websockets`, `sounddevice`, `vosk`, `torch` and `torchlibrosa`.
+- ffmpeg, to create the videos and clips. It looks for it in the PATH, in `%LOCALAPPDATA%\AutoSubs\ffmpeg.exe`, in the CapCut folder or in `sistema\ffmpeg.exe`.
+- For the Helper: a microphone, the Spanish Vosk speech model and the laughter AI checkpoint (see Installation).
+- For the videos: DaVinci Resolve (any editor that reads `.mov` with transparency, really).
 
-1. Instala las librerías:
+## Installation
+
+1. Install the libraries:
    `pip install numpy pillow scipy websockets sounddevice vosk torch torchlibrosa`
-2. **Modelo de voz Vosk (español).** Descarga un modelo español desde [alphacephei.com/vosk/models](https://alphacephei.com/vosk/models) (licencia Apache-2.0), descomprímelo y deja su contenido en la carpeta `sistema\modelo-es\` (esa es la ruta fija que busca `oido.py`). Sin él, el Ayudante no arranca y `Animar Gato.bat` falla; en videos puedes usar `--sin-palabras`. Sirve cualquier modelo español de Vosk; el pequeño (`vosk-model-small-es`) es el más liviano.
-3. **Checkpoint de la IA de risa.** Coloca el archivo `MobileNetV1.pth` en `sistema\risa\MobileNetV1.pth`. Es el modelo preentrenado MobileNetV1 del proyecto PANNs (Qiuqiang Kong), entrenado con AudioSet, que el código lee con `torch.load` y espera con una clave `model`. Dónde bajarlo: el repositorio oficial de PANNs ([qiuqiangkong/audioset_tagging_cnn](https://github.com/qiuqiangkong/audioset_tagging_cnn)) enlaza los modelos preentrenados en Zenodo; descarga `MobileNetV1_mAP=0.389.pth` y renómbralo a `MobileNetV1.pth`. Sin él, el Ayudante sigue funcionando sin detectar risa, pero `Animar Gato.bat` fallaría a menos que uses `--sin-risa`.
-4. **Clips para DaVinci (opcional).** La carpeta `Clips DaVinci\` no viene en el repositorio. Se genera con `Crear Clips Reacciones.bat`, que crea un `.mov` transparente de 3 segundos por cada sticker de `PNG\Reacciones` (necesita ffmpeg). Ver Uso.
-5. En OBS: crea una fuente de tipo **Navegador** con estos datos (ver abajo): desmarca "Archivo local", ancho 1000, alto 1000, y URL
+2. **Vosk speech model (Spanish).** Download a Spanish model from [alphacephei.com/vosk/models](https://alphacephei.com/vosk/models) (Apache-2.0 license), unzip it and put its contents in the `sistema\modelo-es\` folder (that is the fixed path `oido.py` looks for). Without it, the Helper does not start and `Animar Gato.bat` fails; for videos you can use `--sin-palabras`. Any Spanish Vosk model works; the small one (`vosk-model-small-es`) is the lightest.
+3. **Laughter AI checkpoint.** Place the file `MobileNetV1.pth` at `sistema\risa\MobileNetV1.pth`. It is the pretrained MobileNetV1 model from the PANNs project (Qiuqiang Kong), trained on AudioSet, which the code reads with `torch.load` and expects with a `model` key. Where to get it: the official PANNs repository ([qiuqiangkong/audioset_tagging_cnn](https://github.com/qiuqiangkong/audioset_tagging_cnn)) links the pretrained models on Zenodo; download `MobileNetV1_mAP=0.389.pth` and rename it to `MobileNetV1.pth`. Without it, the Helper keeps working without detecting laughter, but `Animar Gato.bat` would fail unless you use `--sin-risa`.
+4. **Clips for DaVinci (optional).** The `Clips DaVinci\` folder is not in the repository. It is generated with `Crear Clips Reacciones.bat`, which creates a 3-second transparent `.mov` for each sticker in `PNG\Reacciones` (needs ffmpeg). See Usage.
+5. In OBS: create a **Browser** source with these settings (see below): uncheck "Local file", width 1000, height 1000, and URL
    `file:///RUTA/A/avatar-gato/gato.html?pass=TU_CLAVE&mic=Mic/Aux`
-   Cambia `RUTA/A/avatar-gato` por la ruta real de la carpeta (con `%20` en vez de espacios), `TU_CLAVE` por la contraseña del WebSocket de OBS y `Mic/Aux` por el nombre exacto de tu micrófono en OBS.
+   Change `RUTA/A/avatar-gato` to the real path of the folder (with `%20` instead of spaces), `TU_CLAVE` to the OBS WebSocket password and `Mic/Aux` to the exact name of your microphone in OBS.
 
-## Uso
+## Usage
 
-### En stream (OBS)
+### On stream (OBS)
 
-1. Con OBS abierto, haz doble clic en `Configurar OBS (reacciones).bat`. Crea la escena "Gato reacciones" con fuentes invisibles ("Gato: lentes", "Gato: error", etc.). No las borres ni renombres.
-2. En OBS, Archivo, Configuración, Atajos: asigna teclas a "Mostrar Gato: lentes", "Mostrar Gato: error"... (y "Mostrar 'Gato dudar'" en la escena donde tengas esa fuente). El gato las oculta solo.
-3. Al empezar el stream, abre `Ayudante del Gato.bat` y déjalo abierto. Detecta tus palabras clave, el "mmmm", la risa (con IA) y cuando tecleas. Edita las palabras en `palabras clave.txt` (una por línea).
+1. With OBS open, double-click `Configurar OBS (reacciones).bat`. It creates the "Gato reacciones" scene with invisible sources ("Gato: lentes", "Gato: error", etc.). Do not delete or rename them.
+2. In OBS, File, Settings, Hotkeys: assign keys to "Mostrar Gato: lentes", "Mostrar Gato: error"... (and "Mostrar 'Gato dudar'" in the scene where you have that source). The cat hides them by itself.
+3. When you start the stream, open `Ayudante del Gato.bat` and leave it open. It detects your keywords, the "mmmm", laughter (with AI) and when you type. Edit the words in `palabras clave.txt` (one per line).
 
-El gato se controla por parámetros en la URL (por ejemplo `&debug=1`, `&dormir=60`, `&risa=0`, `&escala=0.8`). La lista completa está en el comentario al principio de `gato.html` y en `LEEME - COMO USAR.txt`.
+The cat is controlled by URL parameters (for example `&debug=1`, `&dormir=60`, `&risa=0`, `&escala=0.8`). The full list is in the comment at the top of `gato.html` and in `LEEME - COMO USAR.txt`.
 
-### En videos (DaVinci Resolve)
+### In videos (DaVinci Resolve)
 
-1. Arrastra tu audio o video encima de `Animar Gato.bat`. Crea `tu archivo - gato.mov` (ProRes 4444 con transparencia) al lado del original.
-2. Importa ese `.mov` en DaVinci, ponlo en V2 y ajusta Zoom/Posición.
-3. Para reacciones animadas encima: ejecuta `Crear Clips Reacciones.bat` (por defecto a 30 fps; si tu línea de tiempo es otra, edita `--fps 30` dentro del `.bat`). Salen en `Clips DaVinci\`; arrastra los clips a tu Media Pool.
-4. Hay también stickers fijos con transparencia en `PNG\Reacciones\`.
+1. Drag your audio or video onto `Animar Gato.bat`. It creates `tu archivo - gato.mov` (ProRes 4444 with transparency) next to the original.
+2. Import that `.mov` into DaVinci, put it on V2 and adjust Zoom/Position.
+3. For animated reactions on top: run `Crear Clips Reacciones.bat` (30 fps by default; if your timeline is different, edit `--fps 30` inside the `.bat`). They come out in `Clips DaVinci\`; drag the clips into your Media Pool.
+4. There are also fixed stickers with transparency in `PNG\Reacciones\`.
 
-La guía completa, con todas las opciones, está en [LEEME - COMO USAR.txt](LEEME%20-%20COMO%20USAR.txt). Ojo: ese archivo menciona rutas y accesos directos del equipo del autor (por ejemplo una carpeta "Documentos" o un acceso directo en el Escritorio) que no existen en tu instalación.
+The full guide, with all the options, is in [LEEME - COMO USAR.txt](LEEME%20-%20COMO%20USAR.txt) (in Spanish).
 
-## Privacidad y seguridad
+## Privacy and security
 
-- Todo corre en tu equipo. Según la guía, el reconocimiento de voz (Vosk) y la IA de risa funcionan sin internet. Lo único que hace falta descargar de internet son los dos modelos de la Instalación.
-- La conexión con OBS es solo local (`ws://127.0.0.1:4455`).
-- **Contraseña de OBS:** nunca va en el repositorio. `gato.html` la recibe en la URL (`?pass=TU_CLAVE`, que queda guardada en tu OBS). Los scripts de Python (`Configurar OBS` y `Ayudante`) la leen de `~/.config/obs-studio-mcp/credentials.json` (campo `password`) si existe en tu equipo, y si no, te la piden por la consola al ejecutarse. Si no usas esa herramienta, simplemente escríbela cuando la pida.
-- El Ayudante solo detecta que pulsas teclas (letras, números, espacio, etc.); según el código no guarda cuáles. El audio del micrófono se procesa en vivo y no se guarda.
-- Revisa el código antes de ejecutar cualquier script de terceros; los `.bat` solo llaman a los `.py` de `sistema\`.
+- Everything runs on your machine. According to the guide, speech recognition (Vosk) and the laughter AI work without internet. The only things that need to be downloaded from the internet are the two models from Installation.
+- The connection to OBS is local only (`ws://127.0.0.1:4455`).
+- **OBS password:** it is never in the repository. `gato.html` receives it in the URL (`?pass=TU_CLAVE`, which is stored in your OBS). The Python scripts (`Configurar OBS` and `Ayudante`) read it from `~/.config/obs-studio-mcp/credentials.json` (`password` field) if it exists on your machine, and if not, they ask for it in the console when run. If you do not use that tool, just type it when asked.
+- The Helper only detects that you press keys (letters, numbers, space, etc.); according to the code it does not store which ones. Microphone audio is processed live and is not saved.
+- Review the code before running any third-party script; the `.bat` files only call the `.py` files in `sistema\`.
 
-## Créditos y licencias de terceros
+## Credits and third-party licenses
 
-- Las imágenes del gato fueron creadas por el autor del proyecto con una herramienta de generación de imágenes con IA.
-- **PANNs** (Qiuqiang Kong): código en `sistema\risa\` (`models.py`, `pytorch_utils.py`, etiquetas de AudioSet), licencia **MIT**, conservada en `sistema\risa\LICENSE`. El checkpoint `MobileNetV1.pth` **no se incluye**: bájalo tú.
-- [Vosk](https://alphacephei.com/vosk): biblioteca de reconocimiento de voz offline. El modelo español **no se incluye**; descárgalo tú (los modelos de Vosk se publican con licencia Apache-2.0; confirma la de tu modelo en su página).
-- Librerías de Python: NumPy, Pillow, SciPy, websockets, sounddevice, PyTorch, torchlibrosa, cada una con su licencia.
-- [OBS Studio](https://obsproject.com) (GPL) y ffmpeg: se instalan aparte.
-- Las etiquetas de AudioSet (`class_labels_indices.csv`) vienen del proyecto PANNs / AudioSet de Google.
+- The cat images were created by the project's author with an AI image generation tool.
+- **PANNs** (Qiuqiang Kong): code in `sistema\risa\` (`models.py`, `pytorch_utils.py`, AudioSet labels), **MIT** license, kept in `sistema\risa\LICENSE`. The `MobileNetV1.pth` checkpoint is **not included**: download it yourself.
+- [Vosk](https://alphacephei.com/vosk): offline speech recognition library. The Spanish model is **not included**; download it yourself (Vosk models are published under the Apache-2.0 license; confirm the one for your model on its page).
+- Python libraries: NumPy, Pillow, SciPy, websockets, sounddevice, PyTorch, torchlibrosa, each with its own license.
+- [OBS Studio](https://obsproject.com) (GPL) and ffmpeg: installed separately.
+- The AudioSet labels (`class_labels_indices.csv`) come from the PANNs / Google AudioSet project.
 
-## Licencia
+## License
 
-MIT. Ver [LICENSE](LICENSE). Las partes de terceros mantienen sus propias licencias (por ejemplo `sistema/risa/LICENSE`).
+MIT. See [LICENSE](LICENSE). Third-party parts keep their own licenses (for example `sistema/risa/LICENSE`).

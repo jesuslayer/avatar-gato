@@ -1,7 +1,7 @@
 =====================================================================
   AVATAR GATO  -  el gato meme para tu stream y tus videos
 =====================================================================
-Esta carpeta:  Documentos\Avatar gato   (acceso directo "Avatar Gato" en el Escritorio)
+Esta carpeta:  la carpeta del proyecto (avatar-gato)
 
   gato.html                       -> el gato animado para OBS
   Configurar OBS (reacciones).bat -> prepara OBS para las teclas de reaccion (OBS abierto)
@@ -13,7 +13,6 @@ Esta carpeta:  Documentos\Avatar gato   (acceso directo "Avatar Gato" en el Escr
   PNG\                            -> boca cerrada, boca abierta, dudando
   PNG\Reacciones\                 -> los 16 stickers con fondo transparente
   sistema\                        -> archivos internos, no los muevas
-  ChatGPT Image ...png            -> tus imagenes originales
 
 Que hace SOLO:
   - Callado: sonrie y flota.            - Hablas: abre y cierra la boca y rebota.
@@ -31,7 +30,7 @@ Con TECLAS (OBS):
 ---------------------------------------------------------------------
  PARTE 1: EN TU STREAM (OBS)
 ---------------------------------------------------------------------
-"Avatar Gato" y "Gato dudar" ya estan en tu escena "Scene".
+En OBS necesitas la fuente "Avatar Gato" (navegador) y la fuente "Gato dudar" (ver mas abajo, "Si algun dia tienes que poner el gato desde cero").
 
 PASO 1 (una vez): con OBS ABIERTO, doble clic en "Configurar OBS (reacciones).bat".
   Crea una escena llamada "Gato reacciones" con 8 fuentes invisibles
@@ -76,7 +75,7 @@ Sobre la RISA:
 
 Si algun dia tienes que poner el gato desde cero:
   Fuente -> "+" -> Navegador -> DESMARCA "Archivo local" -> URL:
-     file:///RUTA/A/Avatar%20gato/gato.html?pass=TU_CLAVE&mic=Mic/Aux
+     file:///RUTA/A/avatar-gato/gato.html?pass=TU_CLAVE&mic=Mic/Aux
   Ancho 1000, Alto 1000. Crea tambien la fuente "Color" Gato dudar (transparente,
   2x2, oculta) y ejecuta "Configurar OBS (reacciones).bat".
 
@@ -88,8 +87,8 @@ Si algun dia tienes que poner el gato desde cero:
      21:05:40  Escribiendo -> programando
      21:06:02  Risa (0.41)  -> lets go
   - Funciona sin internet (reconocedor de voz Vosk, en sistema\modelo-es).
-  - La risa la reconoce una IA (PANNs, sin internet, carpeta sistemaisa).
-    Si NO detecta tu risa: abre sistemaisa_ia.py con el Bloc de notas y baja
+  - La risa la reconoce una IA (PANNs, sin internet, carpeta sistema\risa).
+    Si NO detecta tu risa: abre sistema\risa_ia.py con el Bloc de notas y baja
     "UMBRAL = 0.18" a 0.12. Si se activa al hablar normal, subelo a 0.25.
   - Del teclado solo nota QUE escribes, no guarda ni mira QUE teclas.
     F1-F12, Ctrl, Alt y Shift no cuentan, asi tus atajos no lo activan.
